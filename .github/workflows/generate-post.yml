@@ -5,7 +5,9 @@ on:
     # they were published — most of the last two weeks' posts are still stuck
     # "Discovered, not indexed" or unknown to Google. Publishing faster than
     # the index can absorb just grows that backlog; slow down until it clears.
-    - cron: "0 9 * * 1"
+    # Twice a month since Dec 2026: fewer posts, each aimed at a commercial query
+    # (see INTENT_RULES in scripts/generate-post.mjs). Volume was not the problem.
+    - cron: "0 9 1,15 * *"
   workflow_dispatch:
     inputs:
       topic:

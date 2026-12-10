@@ -11,16 +11,16 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>How to reconcile Meta and Google ROAS against your CRM — Twinslytics</title>
-<meta name="description" content="Platform ROAS says profit, your P&amp;L says loss. Reconcile Meta and Google ROAS against CRM revenue step by step, with the SQL logic." />
+<title>Meta vs Google vs CRM ROAS: why they never reconcile — Twinslytics</title>
+<meta name="description" content="Platform ROAS says profit, your P&amp;L says loss. Why Meta, Google and CRM revenue never match, and how to reconcile them step by step, with SQL and an example." />
 <meta name="theme-color" content="#ffffff" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="canonical" href="https://twinslytics.com/blog-how-to-reconcile-meta-and-google-roas-against-your-crm" />
 <meta name="robots" content="index, follow" />
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://twinslytics.com/blog-how-to-reconcile-meta-and-google-roas-against-your-crm" />
-<meta property="og:title" content="How to reconcile Meta and Google ROAS against your CRM" />
-<meta property="og:description" content="Platform ROAS says profit, your P&amp;L says loss. Reconcile Meta and Google ROAS against CRM revenue step by step, with the SQL logic." />
+<meta property="og:title" content="Meta vs Google vs CRM ROAS: why they never reconcile" />
+<meta property="og:description" content="Platform ROAS says profit, your P&amp;L says loss. Why Meta, Google and CRM revenue never match, and how to reconcile them step by step, with SQL and an example." />
 <meta property="og:image" content="https://twinslytics.com/og.png" />
 <meta name="twitter:card" content="summary_large_image" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -111,12 +111,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <article>
   <a class="back" href="/blog">← All posts</a>
   <span class="eyebrow">Data engineering</span>
-  <h1>How to reconcile Meta and Google ROAS against your CRM</h1>
+  <h1>Meta vs Google vs CRM ROAS: why they never reconcile</h1>
   <div class="artmeta">29 Jul 2026 · 5 min read · Twinslytics<span class="artviews"></span></div>
+  <p class="topcta" style="margin:-18px 0 32px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;font-size:15px">Pipeline breaking or reports late? We review it and show what to fix first, in a free 30-minute audit. <a href="/audit" style="font-weight:600;white-space:nowrap">Book the free audit →</a></p>
 
   <p>Meta says your campaign drove $40,000 in revenue. Google says its campaigns drove $35,000. Add those up and you've got $75,000 in attributed revenue. Except your CRM shows total revenue for the period was $60,000. Somebody's lying, and it's not your CRM.</p>
 
 <p>This is the most common data problem in ecommerce marketing, and almost nobody fixes it properly. They just pick whichever number makes the ad account look good and move on. That's how you end up scaling a channel that's actually losing money, or killing one that's quietly profitable. Reconciling platform-reported ROAS against your CRM isn't optional bookkeeping — it's the difference between spending based on reality and spending based on a story Meta's algorithm tells itself.</p>
+
+<p>The same gap shows up one level higher when an agency reports for you. The agency's deck uses platform ROAS, because that is what the ad accounts show and what its performance is judged on. Your P&amp;L uses revenue that actually arrived, minus refunds, discounts and the cost of goods. So the agency can report a 4x ROAS in the same month finance books a loss on paid media, and both are reading their own numbers correctly. Reconciling against the CRM is how you find out which campaigns produced the revenue finance can see.</p>
 
 <h2>Why the numbers never match</h2>
 
@@ -224,8 +227,8 @@ CROSS JOIN orders o;</code></pre>
 {
   "@context":"https://schema.org",
   "@type":"BlogPosting",
-  "headline":"How to reconcile Meta and Google ROAS against your CRM",
-  "description":"Platform ROAS says profit, your P&L says loss. Reconcile Meta and Google ROAS against CRM revenue step by step, with the SQL logic.",
+  "headline":"Meta vs Google vs CRM ROAS: why they never reconcile",
+  "description":"Platform ROAS says profit, your P&L says loss. Why Meta, Google and CRM revenue never match, and how to reconcile them step by step, with SQL and an example.",
   "author":{"@type":"Organization","name":"Twinslytics"},
   "publisher":{"@type":"Organization","name":"Twinslytics","url":"https://twinslytics.com"},
   "mainEntityOfPage":"https://twinslytics.com/blog-how-to-reconcile-meta-and-google-roas-against-your-crm",
@@ -252,7 +255,7 @@ CROSS JOIN orders o;</code></pre>
     {
       "@type": "ListItem",
       "position": 3,
-      "name": "How to reconcile Meta and Google ROAS against your CRM",
+      "name": "Meta vs Google vs CRM ROAS: why they never reconcile",
       "item": "https://twinslytics.com/blog-how-to-reconcile-meta-and-google-roas-against-your-crm"
     }
   ]

@@ -74,6 +74,13 @@ const TARGET = targetCategory();
 const recentList = recent.map(p => `- ${p.title} [${p.category}]`).join("\n");
 const diversityRules = `Recently published (newest first):\n${recentList}\n
 Rules: do NOT reuse the opening words or sentence pattern of any recent title (e.g. if several start "Build an AI agent that...", do not write another). Pick a different angle and format: a how-to, a diagnosis, a comparison, a checklist, a decision guide, a teardown of a common mistake.`;
+// Commercial intent. Three months of GSC (Sep–Dec 2026): ~4k impressions, 20 clicks,
+// near-zero leads. Informational and news topics ("what is a gtm container") bring
+// impressions from people who will never hire us. Every post now targets a reader
+// who has the problem and a budget, and ends at the matching service.
+const INTENT_RULES = `Commercial intent is mandatory. Pick topics a buyer searches when they already have the problem and are deciding how to fix it: "how do I fix / reconcile / automate / set up X", "X tool vs building it", "cost / effort / timeline of X", "why our numbers don't match", "agency vs in-house for X". The reader should be a marketing lead, founder, head of ecommerce or finance at a company that could hire a data team.
+Reject: pure definitions ("what is X"), news, industry trends, career or learning topics, and anything a hobbyist or student would search.
+Every topic must map to one of these services: true ROAS & marketing analytics, attribution fixes, data pipelines & warehouse, AI agents & workflow automation, marketplace/ERP integration.`;
 const cleanLine = text => text.split("\n")[0].replace(/^[-*\d.\s]+/, "").replace(/^["']|["']$/g, "").trim();
 
 // Asks for a topic, and re-asks (up to 3 times) when it collides with a recent post.
@@ -136,6 +143,8 @@ Pick the single highest-value cluster of related queries and return ONE topic li
 Prefer queries with high impressions and weak position, but judge relevance before volume. IGNORE any query that is a company or product name rather than a question — this site ranks incidentally for other vendors whose names also end in "lytics", and an article about a competitor's brand is worthless. Also ignore anything that looks like a scraper's query or an internal hostname.
 Each query lists the page of ours Google currently shows for it. If that page is already a direct, on-topic answer, writing another article would compete with it — skip that query. The opportunity is where the page shown is only tangentially related (a different angle than the query asks for): there, a dedicated article that answers the query head-on is what is missing.
 Long conversational queries are valuable: they come from AI search and state the reader's problem in their own words. Prefer them over short generic head terms when the intent is clearer.
+${INTENT_RULES}
+Among commercial clusters, judge value by impressions and weak position; a smaller cluster with buying intent beats a bigger informational one.
 When two clusters are close in value, prefer one that fits the "${TARGET}" category — the blog has had little of it lately.
 ${diversityRules}`;
     const usr = `Search Console queries with weak rankings:\n${demand}\n\nAlready published:\n${covered}\n\nReturn the single best next topic.`;
@@ -152,7 +161,8 @@ ${diversityRules}`;
   const ranked = arts.map(a => ({ ...a, v: views["/" + a.file] || 0 })).sort((x, y) => y.v - x.v);
   const list = ranked.map(a => `- ${a.title} (${a.v} views)`).join("\n") || "(none yet)";
   const sys = `You plan SEO blog topics for Twinslytics, ${NICHE}. Return ONLY one topic line: lowercase, no quotes, no numbering, under 12 words. It must be a genuinely NEW angle not already covered.
-The next post MUST belong to the "${TARGET}" category. Use view counts only as a hint about what readers care about, never as a template to copy.
+The next post MUST belong to the "${TARGET}" category.
+${INTENT_RULES} Use view counts only as a hint about what readers care about, never as a template to copy.
 ${diversityRules}`;
   const usr = `Published posts with view counts (higher = more popular):\n${list}\n\nPropose the single best next topic to write.`;
   const topic = await askTopic(sys, usr);
@@ -196,7 +206,8 @@ if (fs.existsSync(file)) { console.log("Exists, skipping:", file); consume(); pr
 const system = `You write SEO blog posts for Twinslytics, ${NICHE}.
 Voice: direct, concrete, no fluff, plain verbs, sentence case. Real specifics over buzzwords.
 Output ONLY the inner article body as HTML fragments using ONLY these tags: <p>, <h2>, <ul>, <li>, <strong>, <em>. No <html>, <head>, no <h1>, no code fences, no commentary.
-Structure: a strong opening hook, then 3-5 <h2> sections with substance, end on a takeaway. 900-1300 words. Section headings under 44 characters. Never invent client names or fake statistics.`;
+Write for a buyer, not a student: the reader has this problem at work and is deciding whether to fix it in-house or bring in help. Open with the symptom they see, in their words. Include one section on what fixing it actually takes (data sources, team, rough effort and timeline, what moves the cost), and end with a short section on signs it is time to get outside help. No hard sell, no prices, no "contact us" lines; the page adds its own call to action.
+Structure: a strong opening hook, then 4-6 <h2> sections with substance, end on a takeaway. 900-1300 words. Section headings under 44 characters. Never invent client names or fake statistics.`;
 const { text: inner, raw } = await claude(system, `Write the article. Topic: ${topic}`, 4000);
 if (!inner) { console.error("No content:", JSON.stringify(raw).slice(0, 400)); process.exit(1); }
 

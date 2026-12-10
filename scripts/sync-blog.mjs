@@ -176,6 +176,25 @@ const SVC_FOR = {
   "Data engineering": ["/data-engineering", "Data engineering"],
   "AI & automation": ["/ai-agents-automation", "AI agents & automation"],
 };
+// One line right under the byline. Search visitors read the first screen and
+// leave; the end-of-article CTA alone is seen by almost nobody, so the offer
+// has to be above the fold too (GSC, Dec 2026: impressions, near-zero clicks/leads).
+const TOP_CTA = {
+  "Attribution": "Meta, Google and your CRM never agree? We find where attribution leaks, in a free 30-minute audit.",
+  "Marketing analytics": "Not sure your ROAS is real? We compare it with closed revenue in a free 30-minute audit.",
+  "Data engineering": "Pipeline breaking or reports late? We review it and show what to fix first, in a free 30-minute audit.",
+  "AI & automation": "Want an agent doing this for your team? We map what to automate first, in a free 30-minute audit.",
+};
+function ensureTopCta(file, category) {
+  const text = TOP_CTA[category] || TOP_CTA["Marketing analytics"];
+  const block = `<p class="topcta" style="margin:-18px 0 32px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;font-size:15px">${text.replace(/&/g, "&amp;")} <a href="/audit" style="font-weight:600;white-space:nowrap">Book the free audit →</a></p>`;
+  const s = fs.readFileSync(file, "utf-8");
+  const next = /<p class="topcta"[\s\S]*?<\/p>/.test(s)
+    ? s.replace(/<p class="topcta"[\s\S]*?<\/p>/, () => block)
+    : s.replace(/(<div class="artmeta">[\s\S]*?<\/div>)/, (m) => `${m}\n  ${block}`);
+  if (next !== s) fs.writeFileSync(file, next);
+}
+
 function ensureEndCta(file, category) {
   const [h, p] = END_CTA[category] || END_CTA["Marketing analytics"];
   const block = `<div class="endcta">
@@ -299,7 +318,7 @@ export function sync() {
   syncBlog(posts);
   for (const g of new Set(Object.values(PILLARS).map(v => v[0]))) syncGuide(g, posts);
   for (const f of fs.readdirSync(".").filter(f => f.endsWith(".html"))) { ensureDock(f); ensureFooter(f); ensurePopup(f); ensureLang(f); if (!/<html lang="uk"/.test(fs.readFileSync(f, "utf-8"))) ensureNav(f); }
-  for (const p of posts) { ensureEndCta(p.file, p.category); ensureArticleLd(p); }
+  for (const p of posts) { ensureEndCta(p.file, p.category); ensureTopCta(p.file, p.category); ensureArticleLd(p); }
   console.log(`Synced ${posts.length} posts.`);
 }
 
