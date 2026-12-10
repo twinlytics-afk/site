@@ -3,7 +3,7 @@
 // -> Claude proposes. Publishes as styled HTML with a diagram and internal links.
 import fs from "node:fs";
 import { renderDiagram, DIAGRAM_SCHEMA } from "./diagram.mjs";
-import { fetchQueries, opportunities } from "./gsc.mjs";
+import { fetchQueries, opportunities, isJunkQuery } from "./gsc.mjs";
 import { CATS, PILLARS, readPosts, sync } from "./sync-blog.mjs";
 
 const KEY = process.env.ANTHROPIC_API_KEY;
@@ -105,9 +105,18 @@ function relatedTo(category, arts, n = 2) {
   return [...inCluster, ...rest].slice(0, n);
 }
 
+// Fetched once per run: topic picking and keyword targeting both read it.
+let gscCache;
+async function gscRows() {
+  if (gscCache !== undefined) return gscCache;
+  try { gscCache = await fetchQueries({ siteUrl: SITE + "/", days: 90, withPages: true }); }
+  catch (e) { console.error("GSC lookup failed, continuing without it:", e.message); gscCache = null; }
+  return gscCache;
+}
+
 async function searchDemand() {
   try {
-    const rows = await fetchQueries({ siteUrl: SITE + "/", days: 90, withPages: true });
+    const rows = await gscRows();
     if (!rows) { console.log("GSC: no GSC_SA_KEY, skipping search-demand topics"); return []; }
     const opp = opportunities(rows);
     console.log(`GSC: ${rows.length} queries, ${opp.length} opportunities`);
@@ -177,6 +186,36 @@ else { const p = await pickTopic(); topic = p.topic; fromQueue = p.fromQueue; }
 if (!topic) { console.log("No topic could be determined — nothing to do."); process.exit(0); }
 console.log("Topic:", topic, fromQueue ? "(from queue)" : "(auto)");
 
+// Keyword targeting. The topic line alone used to be all the writer saw, so the
+// exact wording people search with only reached the title/H1/body by accident.
+// Pick real queries from Search Console for this topic; anything the model
+// returns that is not verbatim in the list is dropped, so nothing is invented.
+async function pickKeywords(topic) {
+  const rows = (await gscRows() || []).filter(r => !isJunkQuery(r.query));
+  if (!rows.length) return null;
+  const list = rows.slice(0, 300).map(r => {
+    const pg = r.pages?.[0];
+    return `- ${r.query} | ${r.impressions} impr | pos ${r.position.toFixed(1)}${pg ? ` | shown via ${pg.page} at ${pg.position.toFixed(1)}` : ""}`;
+  }).join("\n");
+  const out = await claudeJson(
+    `You do keyword targeting for one SEO article by Twinslytics, ${NICHE}.
+From the Search Console queries given, choose the ones this article should target. Return ONLY minified JSON: {"primary":"...","secondary":["..."],"questions":["..."]}
+primary: the one query the article should rank for — best mix of impressions, buying intent and fit to the topic. Copy it verbatim from the list. Do not pick a query whose page shown is already a direct, on-topic answer ranking above position 10: that page owns it.
+secondary: 2-6 more queries from the list with the same intent (variants, synonyms, sub-questions), verbatim.
+questions: up to 4 queries from the list phrased as questions, verbatim, that the article's FAQ should answer.
+Ignore other companies' brand names and queries unrelated to the topic. If nothing fits, return {"primary":"","secondary":[],"questions":[]}.`,
+    `Topic: ${topic}\n\nQueries (query | impressions | average position | page shown):\n${list}`, 1200);
+  const known = new Map(rows.map(r => [r.query.toLowerCase(), r]));
+  const find = q => known.get(String(q || "").toLowerCase().trim());
+  const primary = find(out?.primary);
+  if (!primary) return null;
+  const pickAll = arr => [...new Map((Array.isArray(arr) ? arr : []).map(find).filter(r => r && r.query !== primary.query).map(r => [r.query, r])).values()];
+  return { primary, secondary: pickAll(out.secondary).slice(0, 6), questions: pickAll(out.questions).slice(0, 4) };
+}
+const kw = await pickKeywords(topic);
+if (kw) console.log("Keywords:", JSON.stringify({ primary: kw.primary.query, secondary: kw.secondary.map(r => r.query), questions: kw.questions.map(r => r.query) }));
+else console.log("Keywords: none matched in Search Console, writing from the topic alone");
+
 // Cut on a word boundary: slice(0, 60) used to leave slugs like "...before-roas-dr".
 function slugify(s, max = 60) {
   let out = "";
@@ -187,7 +226,9 @@ function slugify(s, max = 60) {
   }
   return out || s.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, max);
 }
-const slug = slugify(topic);
+// The URL carries the primary query's words (minus question filler) when there is one.
+const slugSource = kw ? kw.primary.query.replace(/^(how (do|can|should|to) (i|we|you)?|what (is|are)|why (do|does|is|are)|is there)\s+/i, "") : topic;
+const slug = slugify(slugSource);
 const file = `blog-${slug}.html`;
 // Cloudflare serves every .html file at its extensionless twin via a redirect
 // and there's no config that turns that off without also breaking "/" ->
@@ -207,8 +248,17 @@ const system = `You write SEO blog posts for Twinslytics, ${NICHE}.
 Voice: direct, concrete, no fluff, plain verbs, sentence case. Real specifics over buzzwords.
 Output ONLY the inner article body as HTML fragments using ONLY these tags: <p>, <h2>, <ul>, <li>, <strong>, <em>. No <html>, <head>, no <h1>, no code fences, no commentary.
 Write for a buyer, not a student: the reader has this problem at work and is deciding whether to fix it in-house or bring in help. Open with the symptom they see, in their words. Include one section on what fixing it actually takes (data sources, team, rough effort and timeline, what moves the cost), and end with a short section on signs it is time to get outside help. No hard sell, no prices, no "contact us" lines; the page adds its own call to action.
-Structure: a strong opening hook, then 4-6 <h2> sections with substance, end on a takeaway. 900-1300 words. Section headings under 44 characters. Never invent client names or fake statistics.`;
-const { text: inner, raw } = await claude(system, `Write the article. Topic: ${topic}`, 4000);
+Structure: a strong opening hook, then 4-6 <h2> sections with substance, then a takeaway, then a final <h2>FAQ</h2> section. 900-1300 words before the FAQ. Section headings under 44 characters. Never invent client names or fake statistics.
+FAQ format, exactly: for each question <p><strong>Question?</strong></p> followed by one <p> answering it in 2-4 plain sentences.`;
+const kwBlock = kw ? `
+
+Target search queries (real wording from Google Search Console):
+Primary: "${kw.primary.query}"
+${kw.secondary.length ? `Secondary: ${kw.secondary.map(r => `"${r.query}"`).join(", ")}\n` : ""}Rules: use the primary query's wording, or a close natural variant, in the first paragraph and in one <h2>. Work each secondary query's wording naturally into a heading or sentence where it fits. Never stuff keywords or repeat a phrase unnaturally; readability wins.
+FAQ: ${kw.questions.length ? `answer these questions, keeping their wording (fix only grammar and capitalisation): ${kw.questions.map(r => `"${r.query}"`).join("; ")}; add more only if fewer than 3.` : "3-4 questions a buyer with this problem would ask."}` : `
+
+FAQ: 3-4 questions a buyer with this problem would ask.`;
+const { text: inner, raw } = await claude(system, `Write the article. Topic: ${topic}${kwBlock}`, 5000);
 if (!inner) { console.error("No content:", JSON.stringify(raw).slice(0, 400)); process.exit(1); }
 
 // Search-result copy is written deliberately: it is the whole CTR lever.
@@ -218,7 +268,8 @@ title: the SEO title/headline. Under 60 characters, sentence case, no site name,
 description: 140-158 characters, one or two sentences, says what the reader gets and why it matters. No ellipsis, no truncation mid-sentence, no "in this article".
 category: EXACTLY one of: ${CATS.join(", ")}${fromQueue || cli ? "" : ` (this post was planned as "${TARGET}"; use it unless it clearly does not fit)`}
 The title must not open with the same words or pattern as any of these recent titles:
-${recentList}`;
+${recentList}${kw ? `
+Primary search query: "${kw.primary.query}". The title must contain its key phrase near the start (drop filler like "how do I"), and the description must use its wording, so Google bolds the match.` : ""}`;
 const metaUsr = `Topic: ${topic}\n\nArticle:\n${stripTags(inner).slice(0, 2500)}`;
 let metaOut = await claudeJson(metaSys, metaUsr);
 const titleClash = metaOut?.title && tooSimilar(metaOut.title);
@@ -299,7 +350,16 @@ const body = `<h1>${esc(title)}</h1>\n`
   + (figure ? figure + "\n\n" : "")
   + `  ${inner}\n`
   + furtherReading;
-fs.writeFileSync(file, head + body + tail);
+// FAQ structured data from the FAQ section, so search and AI answers can lift the Q&A.
+let faqLd = "";
+const faqPart = inner.split(/<h2>\s*FAQ\s*<\/h2>/i)[1];
+if (faqPart) {
+  const qa = [...faqPart.matchAll(/<p>\s*<strong>([\s\S]*?)<\/strong>\s*<\/p>\s*<p>([\s\S]*?)<\/p>/g)]
+    .map(m => ({ "@type": "Question", name: stripTags(m[1]), acceptedAnswer: { "@type": "Answer", text: stripTags(m[2]) } }));
+  if (qa.length) faqLd = `<script type="application/ld+json">\n${JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: qa }).replace(/</g, "\\u003c")}\n</script>\n`;
+  console.log("FAQ items:", qa.length);
+}
+fs.writeFileSync(file, head + body + (faqLd ? tail.replace("</body>", () => faqLd + "</body>") : tail));
 console.log("Wrote", file);
 
 // Blog grid, filters, guide lists and counts are all rebuilt from the posts.
